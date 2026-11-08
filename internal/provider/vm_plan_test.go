@@ -129,7 +129,7 @@ func TestVMSizeError(t *testing.T) {
 		{0, 4, 40, "cores"},
 		{2, 1, 20, "ram_gb"},
 		{2, 9, 20, "ram_gb"},
-		{4, 5, 40, "ram_gb"},
+		{16, 63, 320, ""},
 		{2, 4, 30, "os_disk_gb"},
 		{4, 8, 20, "os_disk_gb"},
 		{2, 4, 220, "os_disk_gb"},
