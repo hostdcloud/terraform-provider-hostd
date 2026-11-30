@@ -191,7 +191,7 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString("regular"),
-				MarkdownDescription: "CPU class: `light` or `regular` (default).",
+				MarkdownDescription: "CPU class: `light` (at most 4 vCPUs) or `regular` (default).",
 				Validators: []validator.String{
 					stringvalidator.OneOf("light", "regular"),
 				},

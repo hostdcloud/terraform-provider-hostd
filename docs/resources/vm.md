@@ -48,7 +48,7 @@ output "web_ipv4" {
 
 ### Optional
 
-- `cpu_mode` (String) CPU class: `light` or `regular` (default).
+- `cpu_mode` (String) CPU class: `light` (at most 4 vCPUs) or `regular` (default).
 - `lan_interfaces` (Attributes List) Private networks to attach. `mode` `auto` takes a free address; `select` uses `ip`. When `wan_mode` is `off` and more than one network is attached, set `is_gateway` on exactly one. Create the networks in the portal first. (see [below for nested schema](#nestedatt--lan_interfaces))
 - `power_state` (String) `running` (default) or `stopped`. `stopped` shuts the guest down. Set it to `stopped` to lower CPU or RAM. The API also refuses that downgrade until 24 hours after the VM is created or CPU, RAM, or CPU class is increased.
 - `retain_public_ips` (Boolean) When destroying the VM, or turning public networking off, keep its public addresses reserved in the project. A reserved IPv4 stays billed. Defaults to false, which releases the addresses.
