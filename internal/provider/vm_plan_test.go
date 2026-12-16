@@ -128,11 +128,12 @@ func TestVMSizeError(t *testing.T) {
 		{3, 4, 40, "cores"},
 		{0, 4, 40, "cores"},
 		{2, 1, 20, "ram_gb"},
-		{2, 9, 20, "ram_gb"},
+		{2, 16, 400, ""},
+		{2, 17, 20, "ram_gb"},
 		{16, 63, 320, ""},
 		{2, 4, 30, "os_disk_gb"},
 		{4, 8, 20, "os_disk_gb"},
-		{2, 4, 220, "os_disk_gb"},
+		{2, 4, 420, "os_disk_gb"},
 	}
 	for _, c := range cases {
 		attribute, _ := vmSizeError(types.Int64Value(c.cores), types.Int64Value(c.ram), types.Int64Value(c.disk))

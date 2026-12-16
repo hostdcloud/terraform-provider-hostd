@@ -181,11 +181,11 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 			},
 			"ram_gb": schema.Int64Attribute{
 				Required:            true,
-				MarkdownDescription: "RAM in GiB, between 1 and 4 GiB per vCPU: steps of 2 GiB up to 48 GiB, odd sizes from 49 to 113 GiB, then 117, 121 … GiB.",
+				MarkdownDescription: "RAM in GiB, between 1 and 8 GiB per vCPU: steps of 2 GiB up to 48 GiB, odd sizes from 49 to 113 GiB, then 117, 121 … GiB.",
 			},
 			"os_disk_gb": schema.Int64Attribute{
 				Required:            true,
-				MarkdownDescription: "OS disk size in GiB, in steps of 20 GiB; between 10 and 100 GiB per vCPU. It cannot shrink.",
+				MarkdownDescription: "OS disk size in GiB, in steps of 20 GiB; between 10 and 200 GiB per vCPU. It cannot shrink.",
 			},
 			"cpu_mode": schema.StringAttribute{
 				Optional:            true,
@@ -463,13 +463,13 @@ func vmSizeError(cores, ramGB, diskGB types.Int64) (string, string) {
 		return "cores", fmt.Sprintf("cores must be an even number, at least 2; got %d.", c)
 	}
 	if !ramGB.IsNull() && !ramGB.IsUnknown() {
-		if ram := ramGB.ValueInt64(); ram < c || ram > 4*c {
-			return "ram_gb", fmt.Sprintf("With %d vCPU, ram_gb must be between %d and %d (1 to 4 GiB per vCPU); got %d.", c, c, 4*c, ram)
+		if ram := ramGB.ValueInt64(); ram < c || ram > 8*c {
+			return "ram_gb", fmt.Sprintf("With %d vCPU, ram_gb must be between %d and %d (1 to 8 GiB per vCPU); got %d.", c, c, 8*c, ram)
 		}
 	}
 	if !diskGB.IsNull() && !diskGB.IsUnknown() {
-		if disk := diskGB.ValueInt64(); disk%20 != 0 || disk < 10*c || disk > 100*c {
-			return "os_disk_gb", fmt.Sprintf("With %d vCPU, os_disk_gb must be a multiple of 20 between %d and %d (10 to 100 GiB per vCPU); got %d.", c, 10*c, 100*c, disk)
+		if disk := diskGB.ValueInt64(); disk%20 != 0 || disk < 10*c || disk > 200*c {
+			return "os_disk_gb", fmt.Sprintf("With %d vCPU, os_disk_gb must be a multiple of 20 between %d and %d (10 to 200 GiB per vCPU); got %d.", c, 10*c, 200*c, disk)
 		}
 	}
 	return "", ""

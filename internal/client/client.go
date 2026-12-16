@@ -77,8 +77,10 @@ func (c *Client) apiError(ctx context.Context, path string, status int, data []b
 
 type accountUsage struct {
 	Limits struct {
-		MaxCores      int64 `json:"max_cores"`
-		MaxCoresPerVM int64 `json:"max_cores_per_vm"`
+		MaxCores         int64 `json:"max_cores"`
+		MaxCoresPerVM    int64 `json:"max_cores_per_vm"`
+		MaxRAMGB         int64 `json:"max_ram_gb"`
+		MaxStorageFastGB int64 `json:"max_storage_fast_gb"`
 	} `json:"limits"`
 	Used struct {
 		Cores         int64 `json:"cores"`
@@ -89,8 +91,9 @@ type accountUsage struct {
 
 func (u accountUsage) hint() string {
 	return fmt.Sprintf(
-		"Account usage: %d of %d vCPU, %d GiB RAM, %d GiB disk; max %d vCPU per VM.",
-		u.Used.Cores, u.Limits.MaxCores, u.Used.RAMGB, u.Used.StorageFastGB, u.Limits.MaxCoresPerVM,
+		"Account usage: %d of %d vCPU, %d of %d GiB RAM, %d of %d GiB disk; max %d vCPU per VM.",
+		u.Used.Cores, u.Limits.MaxCores, u.Used.RAMGB, u.Limits.MaxRAMGB,
+		u.Used.StorageFastGB, u.Limits.MaxStorageFastGB, u.Limits.MaxCoresPerVM,
 	)
 }
 
@@ -109,8 +112,8 @@ func quotaLimited(body string) bool {
 	for _, phrase := range []string{
 		"Account CPU limit reached",
 		"Max cores per VM",
-		"Project RAM limit reached",
-		"Project storage limit reached",
+		"Account RAM limit reached",
+		"Account storage limit reached",
 		"project limit for this cluster has been reached",
 	} {
 		if strings.Contains(body, phrase) {

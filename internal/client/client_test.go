@@ -292,7 +292,7 @@ func TestDo_annotatesAccessAndQuota(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if strings.HasSuffix(r.URL.Path, "/account-usage/") {
 				usageHits++
-				_, _ = w.Write([]byte(`{"limits":{"max_cores":16,"max_cores_per_vm":8},"used":{"cores":14,"ram_gb":32,"storage_fast_gb":200}}`))
+				_, _ = w.Write([]byte(`{"limits":{"max_cores":16,"max_cores_per_vm":8,"max_ram_gb":64,"max_storage_fast_gb":1600},"used":{"cores":14,"ram_gb":32,"storage_fast_gb":200}}`))
 				return
 			}
 			w.WriteHeader(http.StatusBadRequest)
