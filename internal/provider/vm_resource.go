@@ -116,7 +116,7 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 		MarkdownDescription: "A Public Cloud virtual machine. Creation waits until the VM is running. If that call is interrupted, a VM with the same hostname that appeared during the call is kept instead of creating another; an existing VM with that hostname is never adopted. " +
 			"Destroying stops the VM, deletes its disks, and deletes all of its backups. Public addresses return to the pool unless `retain_public_ips` is true (a reserved IPv4 stays billed). " +
 			"Changing `project_id`, `hostname`, `os_image`, `username`, `wan_ip`, or `wan_ipv6` replaces the VM. For a production VM set `lifecycle { prevent_destroy = true }`. " +
-			"CPU, RAM, disk, CPU class and networking can be changed in place. Lowering CPU or RAM requires `power_state` `stopped` and is refused until 24 hours after create or the last increase. " +
+			"CPU, RAM, disk, CPU class and networking can be changed in place. Lowering CPU or RAM requires `power_state` `stopped`. " +
 			"Import with `<project_id>/<vmid>`; `os_image`, `ssh_key_ids` and `username` are create-time inputs the API does not return. After an import, set `os_image` and `ssh_key_ids` in the configuration (they are recorded without replacing the VM) and omit `username`. " +
 			"A VM that was paused outside Terraform is resumed or stopped to match `power_state`.",
 		Attributes: map[string]schema.Attribute{
@@ -200,7 +200,7 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString("running"),
-				MarkdownDescription: "`running` (default) or `stopped`. `stopped` shuts the guest down. Set it to `stopped` to lower CPU or RAM. The API also refuses that downgrade until 24 hours after the VM is created or CPU, RAM, or CPU class is increased.",
+				MarkdownDescription: "`running` (default) or `stopped`. `stopped` shuts the guest down. Set it to `stopped` to lower CPU or RAM.",
 				Validators: []validator.String{
 					stringvalidator.OneOf("running", "stopped"),
 				},
@@ -437,7 +437,7 @@ func (r *vmResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequ
 	if downgradeBlocked(plan, state) {
 		resp.Diagnostics.AddError(
 			"Cannot lower CPU or RAM on a running VM",
-			`Set power_state to "stopped". The API also refuses a downgrade until 24 hours after the VM is created or CPU, RAM, or CPU class is increased.`,
+			`Set power_state to "stopped".`,
 		)
 	}
 }
@@ -485,7 +485,7 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 	if downgradeBlocked(plan, state) {
 		resp.Diagnostics.AddError(
 			"Cannot lower CPU or RAM on a running VM",
-			`Set power_state to "stopped". The API also refuses a downgrade until 24 hours after the VM is created or CPU, RAM, or CPU class is increased.`,
+			`Set power_state to "stopped".`,
 		)
 		return
 	}
