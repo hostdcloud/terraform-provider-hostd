@@ -11,7 +11,6 @@ import (
 )
 
 type VMFirewallOptions struct {
-	Enable    *bool   `json:"enable"`
 	PolicyIn  *string `json:"policy_in"`
 	PolicyOut *string `json:"policy_out"`
 }
@@ -42,8 +41,8 @@ func (c *Client) GetVMFirewallOptions(ctx context.Context, projectUUID string, v
 	return &options, nil
 }
 
-func (c *Client) SetVMFirewallOptions(ctx context.Context, projectUUID string, vmid int64, enable bool, policyIn, policyOut string) error {
-	in := map[string]any{"enable": enable, "policy_in": policyIn, "policy_out": policyOut}
+func (c *Client) SetVMFirewallOptions(ctx context.Context, projectUUID string, vmid int64, policyIn, policyOut string) error {
+	in := map[string]any{"policy_in": policyIn, "policy_out": policyOut}
 	return c.do(ctx, http.MethodPut, vmFirewallPath(projectUUID, vmid)+"config/", in, nil)
 }
 

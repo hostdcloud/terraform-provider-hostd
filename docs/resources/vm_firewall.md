@@ -3,12 +3,12 @@
 page_title: "hostd_vm_firewall Resource - hostd"
 subcategory: ""
 description: |-
-  The firewall of one VM: whether it is enabled, the default policies, and the ordered rules and attached security groups. The firewall filters the public interface. Use one hostd_vm_firewall per VM; rules is the complete list, so rules added outside Terraform are removed on the next apply. Rules are written before the options, so enabling the firewall with policy_in = "DROP" does not cut off traffic the rules allow. Destroy removes every rule and turns the firewall off, as on a new VM. Import with <project_id>,<vmid>.
+  The firewall of one VM: the default policies and the ordered rules and attached security groups. The firewall filters the public interface and is always on. Use one hostd_vm_firewall per VM; rules is the complete list, so rules added outside Terraform are removed on the next apply. Rules are written before the policies, so setting policy_in = "DROP" does not cut off traffic the rules allow. Destroy removes every rule and sets both policies to ACCEPT, as on a new VM. Import with <project_id>,<vmid>.
 ---
 
 # hostd_vm_firewall (Resource)
 
-The firewall of one VM: whether it is enabled, the default policies, and the ordered rules and attached security groups. The firewall filters the public interface. Use one `hostd_vm_firewall` per VM; `rules` is the complete list, so rules added outside Terraform are removed on the next apply. Rules are written before the options, so enabling the firewall with `policy_in = "DROP"` does not cut off traffic the rules allow. Destroy removes every rule and turns the firewall off, as on a new VM. Import with `<project_id>,<vmid>`.
+The firewall of one VM: the default policies and the ordered rules and attached security groups. The firewall filters the public interface and is always on. Use one `hostd_vm_firewall` per VM; `rules` is the complete list, so rules added outside Terraform are removed on the next apply. Rules are written before the policies, so setting `policy_in = "DROP"` does not cut off traffic the rules allow. Destroy removes every rule and sets both policies to `ACCEPT`, as on a new VM. Import with `<project_id>,<vmid>`.
 
 ## Example Usage
 
@@ -16,7 +16,6 @@ The firewall of one VM: whether it is enabled, the default policies, and the ord
 resource "hostd_vm_firewall" "web" {
   project_id = hostd_vm.web.project_id
   vmid       = hostd_vm.web.vmid
-  enable     = true
   policy_in  = "DROP"
   policy_out = "ACCEPT"
 
@@ -33,7 +32,6 @@ resource "hostd_vm_firewall" "web" {
 
 ### Required
 
-- `enable` (Boolean) Whether the VM firewall is enabled.
 - `policy_in` (String) Default policy for inbound traffic: `ACCEPT` or `DROP`.
 - `policy_out` (String) Default policy for outbound traffic: `ACCEPT` or `DROP`.
 - `project_id` (String) UUID of the project the VM belongs to.
@@ -57,7 +55,7 @@ Optional:
 - `dest` (String) Destination address, CIDR (IPv4 no larger than `/26`, IPv6 no larger than `/64`), IPv4 range, or an IP set as `+<pve_ipset_name>`. Empty matches any.
 - `dport` (String) Destination port, range (`80:85`) or comma-separated list. TCP and UDP only.
 - `enable` (Boolean) Whether the rule is enabled. Defaults to true.
-- `proto` (String) `tcp`, `udp` or `icmp` for a packet filter. Leave empty for a security group.
+- `proto` (String) `tcp`, `udp`, `icmp` or `vrrp` for a packet filter. Leave empty for a security group.
 - `source` (String) Source address, CIDR (IPv4 no larger than `/26`, IPv6 no larger than `/64`), IPv4 range, or an IP set as `+<pve_ipset_name>`. Empty matches any.
 - `sport` (String) Source port, range (`80:85`) or comma-separated list. TCP and UDP only.
 

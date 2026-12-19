@@ -57,7 +57,7 @@ Optional:
 - `dest` (String) Destination address, CIDR (IPv4 no larger than `/26`, IPv6 no larger than `/64`), IPv4 range, or an IP set as `+<pve_ipset_name>`. Empty matches any.
 - `dport` (String) Destination port, range (`80:85`) or comma-separated list. TCP and UDP only.
 - `enable` (Boolean) Whether the rule is enabled. Defaults to true.
-- `proto` (String) `tcp`, `udp` or `icmp`.
+- `proto` (String) `tcp`, `udp`, `icmp` or `vrrp` (IP protocol 112, keepalived between the VMs of a Virtual IP).
 - `source` (String) Source address, CIDR (IPv4 no larger than `/26`, IPv6 no larger than `/64`), IPv4 range, or an IP set as `+<pve_ipset_name>`. Empty matches any.
 - `sport` (String) Source port, range (`80:85`) or comma-separated list. TCP and UDP only.
 

@@ -19,7 +19,7 @@ func TestVMFirewall_requests(t *testing.T) {
 		body = map[string]any{}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		if r.Method == http.MethodGet {
-			_, _ = w.Write([]byte(`{"enable":true,"policy_in":"DROP","policy_out":"ACCEPT"}`))
+			_, _ = w.Write([]byte(`{"policy_in":"DROP","policy_out":"ACCEPT"}`))
 			return
 		}
 		_, _ = w.Write([]byte(`{"message":"ok"}`))
@@ -27,7 +27,7 @@ func TestVMFirewall_requests(t *testing.T) {
 	defer srv.Close()
 
 	c := New(srv.URL, "test", "test")
-	if err := c.SetVMFirewallOptions(context.Background(), "p", 7, true, "DROP", "ACCEPT"); err != nil {
+	if err := c.SetVMFirewallOptions(context.Background(), "p", 7, "DROP", "ACCEPT"); err != nil {
 		t.Fatal(err)
 	}
 	if method != http.MethodPut || path != "/v1/cloud/project/p/vm/7/firewall/config/" || body["policy_in"] != "DROP" {

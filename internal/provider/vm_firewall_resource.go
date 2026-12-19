@@ -29,11 +29,8 @@ var (
 	_ resource.ResourceWithValidateConfig = &vmFirewallResource{}
 )
 
-// Proxmox defaults for a VM that never had firewall options set; a new VM has these.
-const (
-	defaultPolicyIn  = "DROP"
-	defaultPolicyOut = "ACCEPT"
-)
+// The policies of a new VM: the firewall is on and lets everything through that no rule drops.
+const defaultPolicy = "ACCEPT"
 
 func NewVMFirewallResource() resource.Resource {
 	return &vmFirewallResource{}
@@ -46,7 +43,6 @@ type vmFirewallResource struct {
 type vmFirewallResourceModel struct {
 	ProjectID types.String `tfsdk:"project_id"`
 	VMID      types.Int64  `tfsdk:"vmid"`
-	Enable    types.Bool   `tfsdk:"enable"`
 	PolicyIn  types.String `tfsdk:"policy_in"`
 	PolicyOut types.String `tfsdk:"policy_out"`
 	Rules     types.List   `tfsdk:"rules"`
@@ -73,10 +69,10 @@ func (r *vmFirewallResource) Configure(_ context.Context, req resource.Configure
 
 func (r *vmFirewallResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "The firewall of one VM: whether it is enabled, the default policies, and the ordered rules and attached security groups. " +
-			"The firewall filters the public interface. Use one `hostd_vm_firewall` per VM; `rules` is the complete list, so rules added outside Terraform are removed on the next apply. " +
-			"Rules are written before the options, so enabling the firewall with `policy_in = \"DROP\"` does not cut off traffic the rules allow. " +
-			"Destroy removes every rule and turns the firewall off, as on a new VM. Import with `<project_id>,<vmid>`.",
+		MarkdownDescription: "The firewall of one VM: the default policies and the ordered rules and attached security groups. " +
+			"The firewall filters the public interface and is always on. Use one `hostd_vm_firewall` per VM; `rules` is the complete list, so rules added outside Terraform are removed on the next apply. " +
+			"Rules are written before the policies, so setting `policy_in = \"DROP\"` does not cut off traffic the rules allow. " +
+			"Destroy removes every rule and sets both policies to `ACCEPT`, as on a new VM. Import with `<project_id>,<vmid>`.",
 		Attributes: map[string]schema.Attribute{
 			"project_id": schema.StringAttribute{
 				Required:            true,
@@ -91,10 +87,6 @@ func (r *vmFirewallResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				PlanModifiers: []planmodifier.Int64{
 					int64planmodifier.RequiresReplace(),
 				},
-			},
-			"enable": schema.BoolAttribute{
-				Required:            true,
-				MarkdownDescription: "Whether the VM firewall is enabled.",
 			},
 			"policy_in": schema.StringAttribute{
 				Required:            true,
@@ -121,7 +113,7 @@ func (r *vmFirewallResource) ValidateConfig(ctx context.Context, req resource.Va
 	resp.Diagnostics.Append(validateFirewallRules(ctx, rules, path.Root("rules"))...)
 }
 
-// apply writes the rules first, then the options.
+// apply writes the rules first, then the policies.
 func (r *vmFirewallResource) apply(ctx context.Context, plan vmFirewallResourceModel, state *vmFirewallResourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 	projectID, vmid := plan.ProjectID.ValueString(), plan.VMID.ValueInt64()
@@ -136,8 +128,8 @@ func (r *vmFirewallResource) apply(ctx context.Context, plan vmFirewallResourceM
 			return diags
 		}
 	}
-	if state == nil || !plan.Enable.Equal(state.Enable) || !plan.PolicyIn.Equal(state.PolicyIn) || !plan.PolicyOut.Equal(state.PolicyOut) {
-		err := r.client.SetVMFirewallOptions(ctx, projectID, vmid, plan.Enable.ValueBool(), plan.PolicyIn.ValueString(), plan.PolicyOut.ValueString())
+	if state == nil || !plan.PolicyIn.Equal(state.PolicyIn) || !plan.PolicyOut.Equal(state.PolicyOut) {
+		err := r.client.SetVMFirewallOptions(ctx, projectID, vmid, plan.PolicyIn.ValueString(), plan.PolicyOut.ValueString())
 		if err != nil {
 			diags.AddError("Error setting VM firewall options", fmt.Sprintf("setting firewall options of VM %d: %s", vmid, err))
 		}
@@ -179,9 +171,8 @@ func (r *vmFirewallResource) Read(ctx context.Context, req resource.ReadRequest,
 		resp.Diagnostics.AddError("Error reading VM firewall", fmt.Sprintf("reading firewall of VM %d: %s", vmid, err))
 		return
 	}
-	data.Enable = types.BoolValue(options.Enable != nil && *options.Enable)
-	data.PolicyIn = types.StringValue(valueOr(options.PolicyIn, defaultPolicyIn))
-	data.PolicyOut = types.StringValue(valueOr(options.PolicyOut, defaultPolicyOut))
+	data.PolicyIn = types.StringValue(valueOr(options.PolicyIn, defaultPolicy))
+	data.PolicyOut = types.StringValue(valueOr(options.PolicyOut, defaultPolicy))
 	var diags diag.Diagnostics
 	data.Rules, diags = firewallRulesFromAPI(ctx, data.Rules, rules)
 	resp.Diagnostics.Append(diags...)
@@ -216,7 +207,7 @@ func (r *vmFirewallResource) Delete(ctx context.Context, req resource.DeleteRequ
 	projectID, vmid := data.ProjectID.ValueString(), data.VMID.ValueInt64()
 	err := r.client.ReplaceVMFirewallRules(ctx, projectID, vmid, []client.FirewallRuleInput{})
 	if err == nil {
-		err = r.client.SetVMFirewallOptions(ctx, projectID, vmid, false, defaultPolicyIn, defaultPolicyOut)
+		err = r.client.SetVMFirewallOptions(ctx, projectID, vmid, defaultPolicy, defaultPolicy)
 	}
 	if err != nil && !client.IsNotFound(err) {
 		resp.Diagnostics.AddError("Error resetting VM firewall", fmt.Sprintf("resetting firewall of VM %d: %s", vmid, err))

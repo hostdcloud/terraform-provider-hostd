@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+Upgrade notes:
+
+- `hostd_vm_firewall`: `enable` is removed. The VM firewall is always on (it also stops a VM from sending with addresses that are not its own); `policy_in = "ACCEPT"` and `policy_out = "ACCEPT"` let through everything no rule drops. Delete `enable` from the configuration.
+- Destroying `hostd_vm_firewall` removes every rule and sets both policies to `ACCEPT`.
+
+Changes:
+
+- `proto = "vrrp"` (IP protocol 112) in `hostd_vm_firewall` and `hostd_security_group` rules, for keepalived between the VMs of a Virtual IP. Ports are not allowed with it.
+
 ## 0.2.0
 
 Upgrade notes:

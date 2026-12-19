@@ -32,7 +32,6 @@ func TestAccVMFirewall_basic(t *testing.T) {
 				Config: testAccVMFirewallConfig(rName, "web", `
     { type = "in", action = "ACCEPT", proto = "tcp", dport = "22" },`),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue(firewallName, tfjsonpath.New("enable"), knownvalue.Bool(true)),
 					statecheck.ExpectKnownValue(firewallName, tfjsonpath.New("policy_in"), knownvalue.StringExact("DROP")),
 					statecheck.ExpectKnownValue(firewallName, tfjsonpath.New("rules"), knownvalue.ListSizeExact(1)),
 				},
@@ -89,7 +88,6 @@ resource "hostd_security_group" "web" {
 resource "hostd_vm_firewall" "test" {
   project_id = hostd_vm.test.project_id
   vmid       = hostd_vm.test.vmid
-  enable     = true
   policy_in  = "DROP"
   policy_out = "ACCEPT"
   rules = [%[2]s

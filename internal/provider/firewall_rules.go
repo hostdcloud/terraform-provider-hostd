@@ -63,12 +63,12 @@ func firewallRulesAttribute(description string, withGroups bool) schema.ListNest
 	ruleTypes := []string{"in", "out"}
 	typeDescription := "`in` or `out`."
 	actionDescription := "`ACCEPT` or `DROP`."
-	protoDescription := "`tcp`, `udp` or `icmp`."
+	protoDescription := "`tcp`, `udp`, `icmp` or `vrrp` (IP protocol 112, keepalived between the VMs of a Virtual IP)."
 	if withGroups {
 		ruleTypes = append(ruleTypes, "group")
 		typeDescription = "`in` or `out` for a packet filter, or `group` to attach a security group."
 		actionDescription = "`ACCEPT` or `DROP` for a packet filter. For `type = \"group\"`, the security group's `pve_group_name`."
-		protoDescription = "`tcp`, `udp` or `icmp` for a packet filter. Leave empty for a security group."
+		protoDescription = "`tcp`, `udp`, `icmp` or `vrrp` for a packet filter. Leave empty for a security group."
 	}
 	address := "address, CIDR (IPv4 no larger than `/26`, IPv6 no larger than `/64`), IPv4 range, or an IP set as `+<pve_ipset_name>`. Empty matches any."
 	return schema.ListNestedAttribute{
@@ -92,7 +92,7 @@ func firewallRulesAttribute(description string, withGroups bool) schema.ListNest
 					Computed:            true,
 					Default:             stringdefault.StaticString(""),
 					MarkdownDescription: protoDescription,
-					Validators:          []validator.String{stringvalidator.OneOf("", "tcp", "udp", "icmp")},
+					Validators:          []validator.String{stringvalidator.OneOf("", "tcp", "udp", "icmp", "vrrp")},
 				},
 				"source":  emptyString("Source " + address),
 				"dest":    emptyString("Destination " + address),
@@ -156,12 +156,12 @@ func (m firewallRuleModel) invalid() string {
 	}
 	switch m.Proto.ValueString() {
 	case "tcp", "udp":
-	case "icmp":
+	case "icmp", "vrrp":
 		if m.SPort.ValueString() != "" || m.DPort.ValueString() != "" {
 			return "Ports are only valid for tcp and udp."
 		}
 	default:
-		return "proto must be tcp, udp or icmp."
+		return "proto must be tcp, udp, icmp or vrrp."
 	}
 	return ""
 }
