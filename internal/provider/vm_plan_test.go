@@ -10,24 +10,33 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-func TestDowngradeBlocked(t *testing.T) {
+func TestStopRequired(t *testing.T) {
 	running := vmResourceModel{
 		Cores:      types.Int64Value(4),
 		RAMGB:      types.Int64Value(8),
 		PowerState: types.StringValue("running"),
 	}
-	if !downgradeBlocked(vmResourceModel{Cores: types.Int64Value(2), RAMGB: running.RAMGB, PowerState: running.PowerState}, running) {
-		t.Fatal("fewer cores on a running VM should be blocked")
+	withRAM := func(ram int64) vmResourceModel {
+		return vmResourceModel{Cores: types.Int64Value(8), RAMGB: types.Int64Value(ram), PowerState: running.PowerState}
 	}
-	if !downgradeBlocked(vmResourceModel{Cores: running.Cores, RAMGB: types.Int64Value(4), PowerState: running.PowerState}, running) {
-		t.Fatal("less RAM on a running VM should be blocked")
+	if !stopRequired(vmResourceModel{Cores: types.Int64Value(2), RAMGB: running.RAMGB, PowerState: running.PowerState}, running) {
+		t.Fatal("fewer cores on a running VM should need a stop")
 	}
-	stopped := vmResourceModel{Cores: types.Int64Value(2), RAMGB: running.RAMGB, PowerState: types.StringValue("stopped")}
-	if downgradeBlocked(stopped, running) {
-		t.Fatal("a downgrade with power_state stopped should be allowed")
+	if !stopRequired(vmResourceModel{Cores: running.Cores, RAMGB: types.Int64Value(4), PowerState: running.PowerState}, running) {
+		t.Fatal("less RAM on a running VM should need a stop")
 	}
-	if downgradeBlocked(running, running) {
-		t.Fatal("an unchanged VM should not be blocked")
+	if stopRequired(withRAM(46), running) {
+		t.Fatal("more RAM up to 46 GiB should not need a stop")
+	}
+	if !stopRequired(withRAM(48), running) {
+		t.Fatal("RAM above 46 GiB on a running VM should need a stop")
+	}
+	stopped := vmResourceModel{Cores: types.Int64Value(2), RAMGB: types.Int64Value(64), PowerState: types.StringValue("stopped")}
+	if stopRequired(stopped, running) {
+		t.Fatal("a change with power_state stopped should be allowed")
+	}
+	if stopRequired(running, running) {
+		t.Fatal("an unchanged VM should not need a stop")
 	}
 }
 

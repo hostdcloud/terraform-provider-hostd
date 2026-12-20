@@ -116,7 +116,7 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 		MarkdownDescription: "A Public Cloud virtual machine. Creation waits until the VM is running. If that call is interrupted, a VM with the same hostname that appeared during the call is kept instead of creating another; an existing VM with that hostname is never adopted. " +
 			"Destroying stops the VM, deletes its disks, and deletes all of its backups. Public addresses return to the pool unless `retain_public_ips` is true (a reserved IPv4 stays billed). " +
 			"Changing `project_id`, `hostname`, `os_image`, `username`, `wan_ip`, or `wan_ipv6` replaces the VM. For a production VM set `lifecycle { prevent_destroy = true }`. " +
-			"CPU, RAM, disk, CPU class and networking can be changed in place. Lowering CPU or RAM requires `power_state` `stopped`. " +
+			"CPU, RAM, disk, CPU class and networking can be changed in place. Lowering CPU or RAM, and any RAM change from or to a size above 46 GiB, requires `power_state` `stopped`. " +
 			"Import with `<project_id>/<vmid>`; `os_image`, `ssh_key_ids` and `username` are create-time inputs the API does not return. After an import, set `os_image` and `ssh_key_ids` in the configuration (they are recorded without replacing the VM) and omit `username`. " +
 			"A VM that was paused outside Terraform is resumed or stopped to match `power_state`.",
 		Attributes: map[string]schema.Attribute{
@@ -181,7 +181,7 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 			},
 			"ram_gb": schema.Int64Attribute{
 				Required:            true,
-				MarkdownDescription: "RAM in GiB, between 1 and 8 GiB per vCPU: steps of 2 GiB up to 48 GiB, odd sizes from 49 to 113 GiB, then 117, 121 … GiB.",
+				MarkdownDescription: "RAM in GiB, between 1 and 8 GiB per vCPU in steps of 2 GiB. Above 46 GiB it changes only while `power_state` is `stopped`.",
 			},
 			"os_disk_gb": schema.Int64Attribute{
 				Required:            true,
@@ -200,7 +200,7 @@ func (r *vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp 
 				Optional:            true,
 				Computed:            true,
 				Default:             stringdefault.StaticString("running"),
-				MarkdownDescription: "`running` (default) or `stopped`. `stopped` shuts the guest down. Set it to `stopped` to lower CPU or RAM.",
+				MarkdownDescription: "`running` (default) or `stopped`. `stopped` shuts the guest down. Set it to `stopped` to lower CPU or RAM or to change RAM above 46 GiB.",
 				Validators: []validator.String{
 					stringvalidator.OneOf("running", "stopped"),
 				},
@@ -434,9 +434,9 @@ func (r *vmResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequ
 	if msg := wanModeChangeError(state.WANMode, plan.WANMode); msg != "" {
 		resp.Diagnostics.AddError("Cannot switch public network", msg)
 	}
-	if downgradeBlocked(plan, state) {
+	if stopRequired(plan, state) {
 		resp.Diagnostics.AddError(
-			"Cannot lower CPU or RAM on a running VM",
+			"This CPU or RAM change needs a stopped VM",
 			`Set power_state to "stopped".`,
 		)
 	}
@@ -482,9 +482,9 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if downgradeBlocked(plan, state) {
+	if stopRequired(plan, state) {
 		resp.Diagnostics.AddError(
-			"Cannot lower CPU or RAM on a running VM",
+			"This CPU or RAM change needs a stopped VM",
 			`Set power_state to "stopped".`,
 		)
 		return
@@ -608,14 +608,21 @@ func operationContext(ctx context.Context, timeout func(context.Context, time.Du
 	return ctx, cancel, true
 }
 
-func downgradeBlocked(plan, state vmResourceModel) bool {
+// ramHotplugMaxGiB is the largest RAM the API changes on a running VM (RAM_HOTPLUG_MAX_GIB).
+const ramHotplugMaxGiB = 46
+
+// stopRequired reports a change the API applies only to a stopped VM: lower CPU or RAM, or a
+// RAM change from or to a size above ramHotplugMaxGiB.
+func stopRequired(plan, state vmResourceModel) bool {
 	if plan.PowerState.ValueString() != "running" {
 		return false
 	}
 	if plan.Cores.IsUnknown() || state.Cores.IsUnknown() || plan.RAMGB.IsUnknown() || state.RAMGB.IsUnknown() {
 		return false
 	}
-	return plan.Cores.ValueInt64() < state.Cores.ValueInt64() || plan.RAMGB.ValueInt64() < state.RAMGB.ValueInt64()
+	ram, oldRAM := plan.RAMGB.ValueInt64(), state.RAMGB.ValueInt64()
+	return plan.Cores.ValueInt64() < state.Cores.ValueInt64() || ram < oldRAM ||
+		(ram != oldRAM && max(ram, oldRAM) > ramHotplugMaxGiB)
 }
 
 // upgradeInput is the resizable part of the model in the shape the API expects.
